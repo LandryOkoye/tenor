@@ -10,6 +10,7 @@ const MarketsPage = lazy(() => import("@/features/markets/MarketsPage"));
 const MarketDetailPage = lazy(() => import("@/features/markets/MarketDetailPage"));
 const BasketsPage = lazy(() => import("@/features/baskets/BasketsPage"));
 const BasketDetailPage = lazy(() => import("@/features/baskets/BasketDetailPage"));
+const PoolPage = lazy(() => import("@/features/pools/PoolPage"));
 const PortfolioPage = lazy(() => import("@/features/portfolio/PortfolioPage"));
 const ResolutionPage = lazy(() => import("@/features/resolution/ResolutionPage"));
 const ResolutionMarketPage = lazy(() => import("@/features/resolution/ResolutionMarketPage"));
@@ -44,6 +45,7 @@ const router = createBrowserRouter([
       { path: "/markets/:id", element: s(<MarketDetailPage />) },
       { path: "/baskets", element: s(<BasketsPage />) },
       { path: "/baskets/:slug", element: s(<BasketDetailPage />) },
+      { path: "/pools/:slug", element: s(<PoolPage />) },
       { path: "/portfolio", element: s(<PortfolioPage />) },
       { path: "/resolution", element: s(<ResolutionPage />) },
       { path: "/resolution/markets/:id", element: s(<ResolutionMarketPage />) },

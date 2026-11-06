@@ -43,6 +43,50 @@ pub async fn create_template(
     Ok(row.get(0))
 }
 
+/// Create a published one-market pool template. Pool templates reuse the
+/// basket vault's on-chain accounting, but are not shown among curated baskets.
+pub struct NewPoolTemplate<'a> {
+    pub slug: &'a str,
+    pub title: &'a str,
+    pub description: &'a str,
+    pub category: Option<&'a str>,
+    pub created_by: &'a str,
+    pub market_id: &'a str,
+    pub side: Side,
+}
+
+pub async fn create_pool_template(
+    client: &mut deadpool_postgres::Client,
+    template: NewPoolTemplate<'_>,
+) -> Result<Uuid, tokio_postgres::Error> {
+    let tx = client.transaction().await?;
+    let row = tx
+        .query_one(
+            "INSERT INTO basket_templates (slug, title, description, category, status,
+                                           min_buy_usdc, max_buy_usdc, created_by,
+                                           published_at, is_pool)
+             VALUES ($1, $2, $3, $4, 'published', 1000000, 1000000000, $5, now(), TRUE)
+             RETURNING id",
+            &[
+                &template.slug,
+                &template.title,
+                &template.description,
+                &template.category,
+                &template.created_by,
+            ],
+        )
+        .await?;
+    let id: Uuid = row.get(0);
+    tx.execute(
+        "INSERT INTO basket_legs (template_id, market_id, side, weight_bps, position)
+         VALUES ($1, $2, $3, 10000, 0)",
+        &[&id, &template.market_id, &template.side.as_str()],
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(id)
+}
+
 /// Replace all legs of a template (only allowed while draft).
 /// Takes a mutable client because legs are written in one transaction.
 pub async fn set_legs(
@@ -162,7 +206,7 @@ pub async fn get_template(
         .query_opt(
             "SELECT id, slug, title, description, category, cover_url, status,
                     min_buy_usdc, max_buy_usdc, created_by, created_at, published_at, closed_at
-             FROM basket_templates WHERE id = $1",
+             FROM basket_templates WHERE id = $1 AND is_pool = FALSE",
             &[&id],
         )
         .await?;
@@ -191,7 +235,7 @@ pub async fn get_template_by_slug(
         .query_opt(
             "SELECT id, slug, title, description, category, cover_url, status,
                     min_buy_usdc, max_buy_usdc, created_by, created_at, published_at, closed_at
-             FROM basket_templates WHERE slug = $1",
+             FROM basket_templates WHERE slug = $1 AND is_pool = FALSE",
             &[&slug],
         )
         .await?;
@@ -218,7 +262,7 @@ pub async fn list_published(client: &Client) -> Result<Vec<TemplateRow>, tokio_p
         .query(
             "SELECT id, slug, title, description, category, cover_url, status,
                     min_buy_usdc, max_buy_usdc, created_by, created_at, published_at, closed_at
-             FROM basket_templates WHERE status = 'published'
+             FROM basket_templates WHERE status = 'published' AND is_pool = FALSE
              ORDER BY published_at DESC",
             &[],
         )
@@ -596,7 +640,7 @@ pub async fn purchase_leg_orders(
 pub async fn published_template_ids(client: &Client) -> Result<Vec<Uuid>, tokio_postgres::Error> {
     let rows = client
         .query(
-            "SELECT id FROM basket_templates WHERE status = 'published'",
+            "SELECT id FROM basket_templates WHERE status = 'published' AND is_pool = FALSE",
             &[],
         )
         .await?;

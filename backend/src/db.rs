@@ -44,6 +44,7 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
         include_str!("../migrations/0006_tx_integrity.sql"),
     ),
     ("0007_vault", include_str!("../migrations/0007_vault.sql")),
+    ("0008_pools", include_str!("../migrations/0008_pools.sql")),
 ];
 
 /// Parse a `postgres://user:pass@host:port/db` URL and build a connection pool.

@@ -14,6 +14,7 @@ Tenor runs no exchange and holds no keys: markets, liquidity and settlement are
 |---|---|
 | **Baskets in one transaction** | Every leg's Panta buy + Tenor's fee in a single v0 transaction: all legs fill or none do. |
 | **Tokenized baskets** | An Anchor program (`basket_vault`) buys the legs into a program vault and mints an SPL **basket token** priced at NAV. Panta has no sell — a token is the first way to exit a Panta position early (trade the token). |
+| **Pooled positions** | Friends can share one market position through a one-leg vault, contribute USDC for pro-rata SPL pool shares, then redeem their share of winnings after resolution. Pool shares are transferable and anyone with the pool link can join. |
 | **Funds protection** | Every unsigned tx is validated before a wallet sees it (program allowlist, fee audit, payer check) and simulated; submit only accepts the **byte-identical** tx we built. |
 | **Resolution Center** | Per-market evidence timeline, "resolving soon / delayed" lists and creator scorecards (on-time %, surprise resolutions) — clearly labelled *Tenor analysis*. |
 | **Portfolio & claims** | Positions, baskets and basket tokens with P&L; "claim all" packs winning claims into as few txs as fit. |

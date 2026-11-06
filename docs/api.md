@@ -123,3 +123,15 @@ Show `expected_tokens` before signing; the transaction itself reverts if fewer t
 Admin (same `build → sign → submit` via `/v1/vault/txs/{tx_id}/submit`):
 `POST /v1/admin/baskets/{id}/tokenize` (published template, ≤ 3 legs; admin pays vault rent) ·
 `POST /v1/admin/baskets/{id}/vault-close` · `POST /v1/admin/baskets/{id}/vault-settle`.
+
+## Shared single-market pools (ADR 0003)
+
+- 🔒 `POST /v1/pools` with `{ title, market_id, side }` creates a one-market pool vault and
+  returns `{ slug, build }`. The creator signs `build.transactions` and submits through the
+  normal `/v1/vault/txs/{tx_id}/submit` flow.
+- `GET /v1/pools/{slug}` returns public pool details and best-effort vault NAV. The unguessable
+  slug is the share link; anyone with it can contribute.
+- 🔒 `POST /v1/pools/{slug}/close` builds the creator-signed transaction that closes
+  contributions. Contributions also stop when Panta's buy window ends.
+- Contributions use `POST /v1/vault/baskets/{template_id}/deposit`; settled shares use
+  `POST /v1/vault/baskets/{template_id}/redeem`. Pool share tokens are transferable.

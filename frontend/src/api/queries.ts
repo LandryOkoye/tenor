@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api } from "./endpoints";
 import { ApiError } from "./client";
 import type { ResolutionStatus } from "./types";
+import type { PoolDetail } from "./pools";
 import { useSession } from "@/wallet/session";
 
 export const qk = {
@@ -18,6 +19,7 @@ export const qk = {
   resolution: (s: string) => ["resolution", s] as const,
   resolutionMarket: (id: string) => ["resolution-market", id] as const,
   creator: (c: string) => ["creator", c] as const,
+  pool: (slug: string) => ["pool", slug] as const,
 };
 
 export const useCategories = () => useQuery({ queryKey: qk.categories, queryFn: api.categories, staleTime: 10 * 60_000 });
@@ -39,6 +41,7 @@ export const useTrades = (id: string) => useQuery({ queryKey: qk.trades(id), que
 
 export const useBaskets = () => useQuery({ queryKey: qk.baskets, queryFn: api.baskets, staleTime: 30_000 });
 export const useBasket = (slug: string) => useQuery({ queryKey: qk.basket(slug), queryFn: () => api.basket(slug), refetchInterval: 30_000 });
+export const usePool = (slug: string) => useQuery<PoolDetail>({ queryKey: qk.pool(slug), queryFn: () => api.pool(slug), refetchInterval: 30_000 });
 
 export function usePortfolio() {
   const { session } = useSession();

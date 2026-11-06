@@ -27,3 +27,6 @@ backend/bindings/
 
 # Film capture: throwaway unfunded test keypair
 video/capture/.test-wallet.json
+
+
+GITHUB_WORKFLOW.md
