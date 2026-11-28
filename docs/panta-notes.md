@@ -151,9 +151,33 @@ and a second claim failed (`WinClaim` already exists). Findings:
 
 - `UserPosition` byte 73 is the PDA **bump** (bytes 8 = flag, 9..41 = event, 41..73 = user).
 - **Payout is not 1 USDC per share**: 5,982,049 NO shares paid 4,013,338 (≈ 0.67/share).
-  Size anything that depends on payouts (early-payout advances) from what Panta actually
-  pays, not from `shares × 1`.
+  See "Payout model" below.
 - Public mainnet RPC allows `getProgramAccounts` on Panta (202 `Event`s, 191 resolved).
+
+### Payout model, resolution flow, secondary book (verified 28 November 2026)
+
+From 14 resolved markets with real claims (public RPC, `getProgramAccounts` + claim txs):
+
+- **Parimutuel payout.** Per winning share = `Event[272]` (u64, payout pool) ÷ the winning
+  side's total shares (`Event[88]` YES, `Event[104]` NO). Every claimer on a market got the
+  same rate to the unit; across markets it ranged **0.48 – 1.53 USDC/share**.
+  Losers get 0. A position with both sides is paid on its winning side only.
+- `Event[168]` = USDC collected; `Event[272]` = 80% of it, already set on most open markets
+  (0 on some, probably still in primary). One market (AEQ3…) shows 272/168 = 0.6875, so 168
+  can grow after the pool is fixed. Where the other 20% goes is not mapped yet.
+  So **the payout for each possible outcome is readable on chain before resolution**.
+- **Two-step resolution, same signer** (`664h8s…`, Panta's oracle/crank key):
+  `SubmitOracleResultUsdc(outcome u8)` (disc `f51d9b111e600dca`), then exactly **3600 s**
+  later `ResolveEventUsdc(outcome u8)` (disc `501339b19c14b140`); `1` = YES, `0` = NO
+  (6/6 markets). The outcome's byte offset in `Event` is still unmapped (strings make
+  later fields shift); read it from those instructions instead.
+- Other instructions seen: `CreateBreakingEventUsdc` (`19674bc6e0492c45`, args start with
+  three i64 times + a length-prefixed title), `GraduateBreakingEventUsdc`
+  (`063089d54164a67c`), `ClaimCreatorFeesUsdc` (`4393ec977db58a00`),
+  **`SecondaryLimitOrderUsdc`** (`6e47f005b4c0a3b1`) and `CancelSecondaryOrderUsdc`
+  (`05245845441dba1e`): an **on-chain secondary order book**. Limit-order args look like
+  `side u8, price u64 (1e9), shares u64, flag u8, …` (flag probably buy/sell, unverified).
+  Activity is thin: 0–8 orders per market sampled.
 
 ## Open items to verify with real calls (need an API key)
 
