@@ -139,7 +139,21 @@ program called `primary_order_usdc` via `invoke_signed` with a **PDA as buyer**
 (system-owned, no data, holding SOL for rent) and the PDA's **off-curve USDC ATA** as #7.
 Result: success; 1.02 USDC left the vault ATA, `UserPosition` was created with
 `user = PDA`, ~74k CU per buy (4 legs ≈ 300k CU). So a basket vault program can hold
-Panta positions itself. Still to verify: `claim_win_usdc` via CPI on a resolved market.
+Panta positions itself.
+
+### Spike: `claim_win_usdc` via CPI (PDA signer) — PASSED (28 November 2026)
+
+`onchain/e2e/claim.sh`: local validator cloning resolved market `Ac817Wrx…` (NO won),
+with a real winner's `UserPosition` copied and re-pointed at a basket vault PDA, and the
+(already drained) market vault topped up. `basket_vault::claim_leg` → Panta
+`ClaimWinUsdc` succeeded with the PDA as signer, paid the vault, created the `WinClaim`,
+and a second claim failed (`WinClaim` already exists). Findings:
+
+- `UserPosition` byte 73 is the PDA **bump** (bytes 8 = flag, 9..41 = event, 41..73 = user).
+- **Payout is not 1 USDC per share**: 5,982,049 NO shares paid 4,013,338 (≈ 0.67/share).
+  Size anything that depends on payouts (early-payout advances) from what Panta actually
+  pays, not from `shares × 1`.
+- Public mainnet RPC allows `getProgramAccounts` on Panta (202 `Event`s, 191 resolved).
 
 ## Open items to verify with real calls (need an API key)
 
