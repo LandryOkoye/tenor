@@ -52,6 +52,7 @@ bs58 = "0.5"
 base64 = "0.22"
 # Wire-format serializer for Solana transactions (what wallets expect in base64).
 bincode = "1"
+postgres-openssl = "0.5"
 
 # Binaries: `cargo run --bin api` / `cargo run --bin worker`
 [[bin]]
