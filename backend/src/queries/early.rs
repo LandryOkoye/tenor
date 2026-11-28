@@ -1,4 +1,4 @@
-//! Early-payout transactions (`early_txs`, migration 0008).
+//! Early-payout transactions (`early_txs`, migration 0009).
 
 use chrono::{DateTime, Utc};
 use deadpool_postgres::Client;

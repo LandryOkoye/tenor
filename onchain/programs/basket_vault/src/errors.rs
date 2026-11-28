@@ -2,7 +2,7 @@ use anchor_lang::prelude::*;
 
 #[error_code]
 pub enum VaultError {
-    #[msg("a basket needs 2 to 4 legs")]
+    #[msg("a vault needs 1 to 4 legs")]
     LegCount,
     #[msg("leg weights must be positive and sum to 10000 bps")]
     Weights,

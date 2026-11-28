@@ -10,6 +10,7 @@ pub mod early;
 pub mod health;
 pub mod markets;
 pub mod orders;
+pub mod pools;
 pub mod portfolio;
 pub mod resolution;
 pub mod vault;
@@ -55,6 +56,12 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/baskets/purchases/{id}/submit", post(baskets::submit))
         .route("/v1/baskets/purchases/{id}", get(baskets::purchase_status));
 
+    // Shareable single-market position pools (on-chain vault shares).
+    let pool_routes = Router::new()
+        .route("/v1/pools", post(pools::create))
+        .route("/v1/pools/{slug}/close", post(pools::close))
+        .route("/v1/pools/{slug}", get(pools::detail));
+
     // Portfolio + claims (session).
     let portfolio_routes = Router::new()
         .route("/v1/portfolio", get(portfolio::portfolio))
@@ -93,7 +100,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/vault/txs/{id}/submit", post(vault::submit))
         .route("/v1/vault/txs/{id}", get(vault::tx_status));
 
-    // Early payout (advances on decided markets, ADR 0003).
+    // Early payout (advances on decided markets, ADR 0004).
     let early_routes = Router::new()
         .route("/v1/early/markets", get(early::list))
         .route("/v1/early/markets/{id}", get(early::market))
@@ -110,6 +117,7 @@ pub fn router(state: AppState) -> Router {
         .merge(market_routes)
         .merge(order_routes)
         .merge(basket_routes)
+        .merge(pool_routes)
         .merge(portfolio_routes)
         .merge(resolution_routes)
         .merge(admin_routes)

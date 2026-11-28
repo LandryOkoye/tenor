@@ -1,4 +1,4 @@
-# ADR 0003 — Early payout (advances on effectively decided markets)
+# ADR 0004 — Early payout (advances on effectively decided markets)
 
 Status: accepted (29 November 2026). Builds on ADR 0002 (same program, `basket_vault`).
 

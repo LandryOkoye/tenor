@@ -268,7 +268,7 @@ function Published({ onClose }: { onClose: (id: string) => void }) {
   );
 }
 
-/** Early payout (ADR 0003): your wallet is the attestor. */
+/** Early payout (ADR 0004): your wallet is the attestor. */
 function EarlyAdmin() {
   const [id, setId] = useState("");
   const m = id.trim();

@@ -1,5 +1,6 @@
 import { request } from "./client";
 import type * as T from "./types";
+import type { CreatePoolRequest, PoolCreateResponse, PoolDetail } from "./pools";
 
 const qs = (params: Record<string, string | number | null | undefined>) => {
   const s = new URLSearchParams();
@@ -55,7 +56,7 @@ export const api = {
   vaultSubmit: (txId: string, body: T.SubmitRequest) => request<T.VaultTxView>("POST", `/v1/vault/txs/${enc(txId)}/submit`, body),
   vaultTx: (txId: string) => request<T.VaultTxView>("GET", `/v1/vault/txs/${enc(txId)}`),
 
-  // early payout (ADR 0003)
+  // early payout (ADR 0004)
   earlyMarkets: () => request<T.EarlyMarketRow[]>("GET", "/v1/early/markets"),
   earlyMarket: (id: string, wallet?: string | null) => request<T.EarlyMarketView>("GET", `/v1/early/markets/${enc(id)}${qs({ wallet: wallet ?? null })}`),
   earlyHold: (id: string, body: T.EarlyHoldRequest) => request<T.EarlyBuildResponse>("POST", `/v1/early/markets/${enc(id)}/hold`, body),
@@ -65,6 +66,10 @@ export const api = {
   earlyTx: (txId: string) => request<T.EarlyTxView>("GET", `/v1/early/txs/${enc(txId)}`),
   adminEarlyPool: (body: T.EarlyPoolRequest) => request<T.EarlyBuildResponse>("POST", "/v1/admin/early/pool", body),
   adminEarlyAttest: (id: string, body: T.EarlyAttestRequest) => request<T.EarlyBuildResponse>("POST", `/v1/admin/early/markets/${enc(id)}/attest`, body),
+  // shared single-market pools
+  createPool: (body: CreatePoolRequest) => request<PoolCreateResponse>("POST", "/v1/pools", body),
+  pool: (slug: string) => request<PoolDetail>("GET", `/v1/pools/${enc(slug)}`),
+  closePool: (slug: string) => request<T.VaultBuildResponse>("POST", `/v1/pools/${enc(slug)}/close`),
 
   // admin
   adminMarkets: (q: string) => request<T.AdminPantaMarket[]>("GET", `/v1/admin/panta-markets${qs({ q })}`),

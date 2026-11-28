@@ -124,7 +124,7 @@ Admin (same `build → sign → submit` via `/v1/vault/txs/{tx_id}/submit`):
 `POST /v1/admin/baskets/{id}/tokenize` (published template, ≤ 3 legs; admin pays vault rent) ·
 `POST /v1/admin/baskets/{id}/vault-close` · `POST /v1/admin/baskets/{id}/vault-settle`.
 
-## Early payout — advances on decided markets (ADR 0003)
+## Early payout — advances on decided markets (ADR 0004)
 
 Positions bought through Tenor's per-market **hold** can take an advance once the market is
 marked effectively decided, long before Panta resolves it. Same build → sign → submit flow as
@@ -141,3 +141,15 @@ vault txs; `EARLY_DISABLED` (no `VAULT_PROGRAM_ID` or mock RPC) means the featur
 | GET 🔒 | `/v1/early/txs/{tx_id}` | Poll while `submitted`. |
 | POST 🔒 admin | `/v1/admin/early/pool` | `{haircut_bps, fee_bps}`; admin wallet becomes the attestor. Fund by USDC transfer to the pool ATA. |
 | POST 🔒 admin | `/v1/admin/early/markets/{id}/attest` | `{outcome: "yes" \| "no" \| null}` (`null` clears; a decision cannot flip). |
+
+## Shared single-market pools (ADR 0003)
+
+- 🔒 `POST /v1/pools` with `{ title, market_id, side }` creates a one-market pool vault and
+  returns `{ slug, build }`. The creator signs `build.transactions` and submits through the
+  normal `/v1/vault/txs/{tx_id}/submit` flow.
+- `GET /v1/pools/{slug}` returns public pool details and best-effort vault NAV. The unguessable
+  slug is the share link; anyone with it can contribute.
+- 🔒 `POST /v1/pools/{slug}/close` builds the creator-signed transaction that closes
+  contributions. Contributions also stop when Panta's buy window ends.
+- Contributions use `POST /v1/vault/baskets/{template_id}/deposit`; settled shares use
+  `POST /v1/vault/baskets/{template_id}/redeem`. Pool share tokens are transferable.

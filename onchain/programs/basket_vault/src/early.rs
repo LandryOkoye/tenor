@@ -1,4 +1,4 @@
-//! Early payout (ADR 0003): advances against Panta positions whose outcome is
+//! Early payout (ADR 0004): advances against Panta positions whose outcome is
 //! effectively decided before the market officially resolves.
 //!
 //! Panta positions are not transferable, so whoever advances money must hold

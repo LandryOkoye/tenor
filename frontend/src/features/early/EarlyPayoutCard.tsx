@@ -16,7 +16,7 @@ import { useEarlyTx } from "./useEarlyTx";
 const sideLabel = (s: Side) => (s === "yes" ? "YES" : "NO");
 
 /**
- * Early payout (ADR 0003): positions bought through Tenor's hold can take an
+ * Early payout (ADR 0004): positions bought through Tenor's hold can take an
  * advance once the outcome is effectively decided, long before the market
  * officially resolves. Renders nothing when the feature is off.
  */

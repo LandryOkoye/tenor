@@ -40,12 +40,12 @@ const ADMIN_CU: u32 = 200_000;
 
 // --- helpers -----------------------------------------------------------------
 
-struct Ctx {
-    program: Pubkey,
-    usdc: Pubkey,
+pub(crate) struct Ctx {
+    pub(crate) program: Pubkey,
+    pub(crate) usdc: Pubkey,
 }
 
-fn ctx(state: &AppState) -> Result<Ctx, AppError> {
+pub(crate) fn ctx(state: &AppState) -> Result<Ctx, AppError> {
     let program = state.config.vault_program_id.as_deref().ok_or_else(|| {
         AppError::bad_request("VAULT_DISABLED", "tokenized baskets are not configured")
     })?;
@@ -61,22 +61,22 @@ fn ctx(state: &AppState) -> Result<Ctx, AppError> {
     })
 }
 
-fn parse_pk(s: &str) -> Result<Pubkey, AppError> {
+pub(crate) fn parse_pk(s: &str) -> Result<Pubkey, AppError> {
     Pubkey::from_str(s)
         .map_err(|_| AppError::bad_request("INVALID_PUBKEY", format!("{s} is not a pubkey")))
 }
 
-fn legs_of(row: &queries::vault::VaultBasketRow) -> Result<Vec<VaultLeg>, AppError> {
+pub(crate) fn legs_of(row: &queries::vault::VaultBasketRow) -> Result<Vec<VaultLeg>, AppError> {
     serde_json::from_value(row.legs_json.clone())
         .map_err(|_| AppError::internal("stored vault legs are malformed"))
 }
 
-fn addresses_of(c: &Ctx, row: &queries::vault::VaultBasketRow) -> VaultAddresses {
+pub(crate) fn addresses_of(c: &Ctx, row: &queries::vault::VaultBasketRow) -> VaultAddresses {
     vault::addresses(&c.program, row.onchain_id as u64, &c.usdc)
 }
 
 /// Assemble + validate + simulate one transaction for `payer`.
-async fn prepare(
+pub(crate) async fn prepare(
     state: &AppState,
     payer: &Pubkey,
     ixs: Vec<Instruction>,
@@ -90,7 +90,7 @@ async fn prepare(
 
 /// Persist a built vault tx and shape the build response.
 #[allow(clippy::too_many_arguments)]
-async fn record(
+pub(crate) async fn record(
     state: &AppState,
     user_id: Uuid,
     template_id: Uuid,
@@ -406,6 +406,20 @@ pub async fn deposit(
         ));
     }
     let legs = legs_of(&row)?;
+    {
+        let client = state.db.get().await?;
+        for leg in &legs {
+            let market = queries::markets::get_market(&client, &leg.market_id)
+                .await?
+                .ok_or_else(|| AppError::not_found("market not found"))?;
+            if market.phase.as_deref() != Some("primary") || market.resolved {
+                return Err(AppError::bad_request(
+                    "LEG_NOT_TRADABLE",
+                    "the market is no longer accepting buys",
+                ));
+            }
+        }
+    }
     let a = addresses_of(&c, &row);
     let user_pk = parse_pk(&user.wallet)?;
     let fee_usdc = vault::ata(&parse_pk(&state.config.fee_wallet_pubkey)?, &c.usdc);

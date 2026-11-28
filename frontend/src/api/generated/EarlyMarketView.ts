@@ -3,7 +3,7 @@ import type { EarlyTicketView } from "./EarlyTicketView";
 import type { Side } from "./Side";
 
 /**
- * Early payout state of one market (ADR 0003). Everything is read on chain.
+ * Early payout state of one market (ADR 0004). Everything is read on chain.
  */
 export type EarlyMarketView = { market_id: string, 
 /**

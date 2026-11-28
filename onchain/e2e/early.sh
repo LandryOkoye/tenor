@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Early payout (ADR 0003) end-to-end on a local validator cloning three
+# Early payout (ADR 0004) end-to-end on a local validator cloning three
 # mainnet Panta markets; see src/early.rs for the scenarios. Nothing touches
 # mainnet state.
 #

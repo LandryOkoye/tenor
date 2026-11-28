@@ -1,4 +1,4 @@
-//! Early payout (ADR 0003): advances on Panta positions whose outcome is
+//! Early payout (ADR 0004): advances on Panta positions whose outcome is
 //! effectively decided. Same guarantees as every other trade: the server
 //! builds, validates and simulates; the wallet signs; submit only accepts the
 //! exact bytes we built (`settlement`).

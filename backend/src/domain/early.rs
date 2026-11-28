@@ -6,7 +6,7 @@ use uuid::Uuid;
 use crate::domain::market::Side;
 use crate::domain::order::TxSummary;
 
-/// Early payout state of one market (ADR 0003). Everything is read on chain.
+/// Early payout state of one market (ADR 0004). Everything is read on chain.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct EarlyMarketView {

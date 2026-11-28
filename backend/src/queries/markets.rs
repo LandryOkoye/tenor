@@ -305,7 +305,7 @@ pub async fn baskets_containing(
         .query(
             "SELECT t.slug, t.title
              FROM basket_legs l JOIN basket_templates t ON t.id = l.template_id
-             WHERE l.market_id = $1 AND t.status = 'published'",
+             WHERE l.market_id = $1 AND t.status = 'published' AND t.is_pool = FALSE",
             &[&market_id],
         )
         .await?;

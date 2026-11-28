@@ -16,6 +16,7 @@ import { PriceChart } from "./PriceChart";
 import { TradeTape } from "./TradeTape";
 import { BuyPanel } from "./BuyPanel";
 import { EarlyPayoutCard } from "@/features/early/EarlyPayoutCard";
+import { CreatePoolCard } from "@/features/pools/CreatePoolCard";
 
 export default function MarketDetailPage() {
   const { id = "" } = useParams();
@@ -84,6 +85,8 @@ export default function MarketDetailPage() {
           <Card className="p-5 sm:p-6">
             <PriceChart marketId={m.id} />
           </Card>
+
+          <CreatePoolCard market={m} />
 
           {!desktop && (
             <div ref={panelRef} className="scroll-mt-24">

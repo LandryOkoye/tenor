@@ -1,4 +1,4 @@
-//! Off-chain side of early payout (ADR 0003, `basket_vault/src/early.rs`):
+//! Off-chain side of early payout (ADR 0004, `basket_vault/src/early.rs`):
 //! PDAs, instruction builders, and on-chain state reads. Layouts mirror the
 //! program's `Pool`, `HoldMarket`, `Ticket` accounts and Panta's `Event`
 //! parimutuel fields (docs/panta-notes.md).

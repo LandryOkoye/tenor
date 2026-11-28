@@ -235,7 +235,7 @@ export async function mockRequest<R>(method: string, fullPath: string, body?: un
     return r({ tx_id: id, transactions: ["bW9jaw=="], summary: summary([`Admin: ${seg[4]} basket vault (you pay any rent)`], 0, 0, 0, false), expected_tokens: null, min_tokens_out: null });
   }
 
-  // early payout (ADR 0003)
+  // early payout (ADR 0004)
   if (path === "/v1/early/markets") return r([...earlyState.entries()].map(([id, s]) => ({ market_id: id, title: F.markets.find((m) => m.id === id)?.title ?? null, decision: s.decision })));
   if (seg[1] === "early" && seg[2] === "markets" && seg[3] && !seg[4]) return r(earlyView(seg[3]));
   if (seg[1] === "early" && seg[2] === "markets" && seg[4] === "hold") {

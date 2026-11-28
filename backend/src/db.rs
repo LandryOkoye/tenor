@@ -7,7 +7,8 @@
 //!   driver; queries themselves live in the modules that use them.
 
 use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
-use tokio_postgres::NoTls;
+use openssl::ssl::{SslConnector, SslMethod, SslVerifyMode};
+use postgres_openssl::MakeTlsConnector;
 
 /// Alias so the rest of the code talks about `db::DbPool`, not a vendor type.
 pub type DbPool = Pool;
@@ -44,6 +45,7 @@ pub const MIGRATIONS: &[(&str, &str)] = &[
         include_str!("../migrations/0006_tx_integrity.sql"),
     ),
     ("0007_vault", include_str!("../migrations/0007_vault.sql")),
+    ("0008_pools", include_str!("../migrations/0008_pools.sql")),
 ];
 
 /// Parse a `postgres://user:pass@host:port/db` URL and build a connection pool.
@@ -55,9 +57,16 @@ pub fn connect(database_url: &str) -> anyhow::Result<DbPool> {
     // tokio-postgres can parse the standard postgres:// URL directly.
     let pg_config: tokio_postgres::Config = database_url.parse()?;
 
+    // TLS follows the URL's `sslmode` (tokio-postgres default: `prefer`, so a
+    // local Postgres without TLS still works). Hosted Postgres (e.g. Supabase)
+    // is reached over the public internet, so encrypt. The certificate is not
+    // verified, matching libpq's `sslmode=require`: providers sign with their
+    // own CA, which is not in the system roots.
+    let mut tls = SslConnector::builder(SslMethod::tls())?;
+    tls.set_verify(SslVerifyMode::NONE);
     let manager = Manager::from_config(
         pg_config,
-        NoTls, // local/managed Postgres over a private network does not need TLS
+        MakeTlsConnector::new(tls.build()),
         ManagerConfig {
             // "Fast" = prefer reusing an idle connection over health-checking it.
             recycling_method: RecyclingMethod::Fast,

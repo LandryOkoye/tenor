@@ -1,4 +1,4 @@
--- Early payout (ADR 0003): every early-payout transaction we build.
+-- Early payout (ADR 0004): every early-payout transaction we build.
 -- Market state itself lives on chain (HoldMarket / Ticket / Pool accounts).
 CREATE TABLE early_txs (
     id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),

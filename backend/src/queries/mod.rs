@@ -8,6 +8,7 @@ pub mod baskets;
 pub mod early;
 pub mod markets;
 pub mod orders;
+pub mod pools;
 pub mod portfolio;
 pub mod resolution;
 pub mod users;

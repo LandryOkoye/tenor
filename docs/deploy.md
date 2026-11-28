@@ -5,8 +5,12 @@ baskets (no real money, no live key). Switching to real Panta later is only env 
 
 ## Render (free, recommended for the hackathon)
 
-`render.yaml` at the repo root is a Blueprint: one free Docker web service (`tenor-api`) plus a
-free Postgres (`tenor-db`). Render's free tier has no background workers, so the API runs the
+`render.yaml` at the repo root is a Blueprint: one free Docker web service (`tenor-api`). The
+database is Supabase Postgres: set `DATABASE_URL` to the project's **session pooler** URL
+(`postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require`).
+Not the direct `db.<ref>.supabase.co` URL: it is IPv6-only and Render has no outbound IPv6.
+Not the transaction pooler (port 6543): it breaks the prepared statements tokio-postgres uses.
+Render's free tier has no background workers, so the API runs the
 jobs in-process (`RUN_JOBS=true`) and seeds the 3 demo baskets on start (`SEED_ON_START=true`,
 idempotent; see `backend/start.sh`).
 
