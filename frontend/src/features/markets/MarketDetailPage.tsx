@@ -15,6 +15,7 @@ import NotFound from "@/components/layout/NotFound";
 import { PriceChart } from "./PriceChart";
 import { TradeTape } from "./TradeTape";
 import { BuyPanel } from "./BuyPanel";
+import { EarlyPayoutCard } from "@/features/early/EarlyPayoutCard";
 import { CreatePoolCard } from "@/features/pools/CreatePoolCard";
 
 export default function MarketDetailPage() {
@@ -92,6 +93,8 @@ export default function MarketDetailPage() {
               <BuyPanel market={m} requestedSide={req} />
             </div>
           )}
+
+          <EarlyPayoutCard marketId={m.id} />
 
           {m.in_baskets.length > 0 && (
             <Card className="p-5 sm:p-6">

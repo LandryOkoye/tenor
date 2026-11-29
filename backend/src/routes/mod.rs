@@ -6,6 +6,7 @@ pub mod admin;
 pub mod auth;
 pub mod baskets;
 pub mod claims;
+pub mod early;
 pub mod health;
 pub mod markets;
 pub mod orders;
@@ -99,6 +100,18 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/vault/txs/{id}/submit", post(vault::submit))
         .route("/v1/vault/txs/{id}", get(vault::tx_status));
 
+    // Early payout (advances on decided markets, ADR 0004).
+    let early_routes = Router::new()
+        .route("/v1/early/markets", get(early::list))
+        .route("/v1/early/markets/{id}", get(early::market))
+        .route("/v1/early/markets/{id}/hold", post(early::hold))
+        .route("/v1/early/markets/{id}/advance", post(early::advance))
+        .route("/v1/early/markets/{id}/settle", post(early::settle))
+        .route("/v1/early/txs/{id}/submit", post(early::submit))
+        .route("/v1/early/txs/{id}", get(early::tx_status))
+        .route("/v1/admin/early/pool", post(early::init_pool))
+        .route("/v1/admin/early/markets/{id}/attest", post(early::attest));
+
     health_routes
         .merge(auth_routes)
         .merge(market_routes)
@@ -109,5 +122,6 @@ pub fn router(state: AppState) -> Router {
         .merge(resolution_routes)
         .merge(admin_routes)
         .merge(vault_routes)
+        .merge(early_routes)
         .with_state(state)
 }

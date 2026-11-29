@@ -12,6 +12,7 @@ import { formatPrice, formatUsdcCompact, toBaseUnits } from "@/lib/money";
 import { relative, secondsUntil } from "@/lib/time";
 import { useSession } from "@/wallet/session";
 import { AdminVaultButton } from "@/features/vault/AdminVaultButton";
+import { AdminEarlyButton } from "@/features/early/EarlyPayoutCard";
 import { useTenorWallet } from "@/wallet/useTenorWallet";
 
 const MAX_LEGS = 4;
@@ -239,6 +240,7 @@ function Curator() {
       </div>
 
       <Published onClose={(id) => act(() => api.adminClose(id))} />
+      <EarlyAdmin />
     </div>
   );
 }
@@ -262,6 +264,31 @@ function Published({ onClose }: { onClose: (id: string) => void }) {
           </li>
         ))}
       </ul>
+    </Card>
+  );
+}
+
+/** Early payout (ADR 0004): your wallet is the attestor. */
+function EarlyAdmin() {
+  const [id, setId] = useState("");
+  const m = id.trim();
+  return (
+    <Card className="mt-6 p-5 sm:p-6">
+      <h2 className="font-semibold">Early payout</h2>
+      <p className="mt-1 text-sm text-muted">
+        Mark a market effectively decided so holders who bought through Tenor can take an advance (haircut 10%, fee 1%). A decision can be cleared but not flipped. Create the pool once, then fund it with a USDC transfer to the pool account.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <input className={cn(inputCls, "min-w-0 flex-1 basis-full sm:basis-auto")} placeholder="Panta market id" value={id} onChange={(e) => setId(e.target.value)} aria-label="Market id" />
+        {m && (
+          <>
+            <AdminEarlyButton key={`y-${m}`} label="Decided: YES" build={() => api.adminEarlyAttest(m, { outcome: "yes" })} />
+            <AdminEarlyButton key={`n-${m}`} label="Decided: NO" build={() => api.adminEarlyAttest(m, { outcome: "no" })} />
+            <AdminEarlyButton key={`c-${m}`} label="Clear" build={() => api.adminEarlyAttest(m, { outcome: null })} />
+          </>
+        )}
+        <AdminEarlyButton label="Create pool" build={() => api.adminEarlyPool({ haircut_bps: 1000, fee_bps: 100 })} />
+      </div>
     </Card>
   );
 }

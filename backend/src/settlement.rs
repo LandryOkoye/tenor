@@ -59,7 +59,7 @@ pub fn verify_signed(
 /// record that was already submitted.
 pub async fn record_submission(
     client: &deadpool_postgres::Client,
-    kind: &str, // order | basket | claim
+    kind: &str, // order | basket | claim | vault | early
     ref_id: Uuid,
     user_id: Uuid,
     signature: &str,
@@ -100,6 +100,17 @@ pub async fn record_submission(
             }
             "vault" => {
                 queries::vault::transition_tx(
+                    client,
+                    ref_id,
+                    "built",
+                    "submitted",
+                    Some(signature),
+                    None,
+                )
+                .await?
+            }
+            "early" => {
+                queries::early::transition_tx(
                     client,
                     ref_id,
                     "built",
@@ -294,6 +305,10 @@ pub async fn finalize(state: &AppState, signature: &str) -> anyhow::Result<()> {
                 }
             }
         }
+        "early" => {
+            queries::early::transition_tx(&client, ref_id, "submitted", "confirmed", None, None)
+                .await?;
+        }
         other => anyhow::bail!("unknown transaction kind {other}"),
     }
 
@@ -335,6 +350,17 @@ pub async fn fail(
             }
             "vault" => {
                 queries::vault::transition_tx(
+                    &client,
+                    ref_id,
+                    "submitted",
+                    "failed",
+                    None,
+                    Some(code),
+                )
+                .await?;
+            }
+            "early" => {
+                queries::early::transition_tx(
                     &client,
                     ref_id,
                     "submitted",

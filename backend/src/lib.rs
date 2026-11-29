@@ -17,6 +17,7 @@ pub mod basket;
 pub mod config;
 pub mod db;
 pub mod domain;
+pub mod early;
 pub mod error;
 pub mod jobs;
 pub mod panta;

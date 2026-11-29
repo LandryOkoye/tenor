@@ -1,6 +1,10 @@
 //! basket_vault e2e (localnet). Usage:
 //!   vault_e2e fixtures <dir>   write account fixtures (funded user USDC ATA)
 //!   vault_e2e run              create basket, deposit twice, check NAV minting
+//!   vault_e2e claim-fixtures <dir> / claim   claim_win_usdc via CPI (claim.sh)
+//!   vault_e2e early-fixtures <dir> / early   early payout flow (early.sh)
+mod early;
+
 use std::str::FromStr;
 
 use base64::Engine;
@@ -78,7 +82,11 @@ fn main() {
             println!("{} {}", admin.pubkey(), user.pubkey());
         }
         Some("run") => run(&admin, &user),
-        _ => eprintln!("usage: vault_e2e fixtures <dir> | run"),
+        Some("claim-fixtures") => claim_fixtures(std::path::Path::new(&args[2])),
+        Some("claim") => claim_run(&admin),
+        Some("early-fixtures") => early::fixtures(std::path::Path::new(&args[2]), &admin, &user),
+        Some("early") => early::run(&admin, &user),
+        _ => eprintln!("usage: vault_e2e fixtures <dir> | run | claim-fixtures <dir> | claim | early-fixtures <dir> | early"),
     }
 }
 
@@ -144,50 +152,13 @@ fn run(admin: &Keypair, user: &Keypair) {
     rpc.request_airdrop(&user.pubkey(), 2_000_000_000).ok();
     std::thread::sleep(std::time::Duration::from_secs(2));
 
-    // Fee wallet ATA (admin) + create_basket: 50/50, leg 1 YES, leg 2 NO, 75 bps.
-    let create_fee_ata = Instruction {
-        program_id: pk(ATA),
-        accounts: vec![
-            AccountMeta::new(admin.pubkey(), true),
-            AccountMeta::new(fee_usdc, false),
-            AccountMeta::new_readonly(admin.pubkey(), false),
-            AccountMeta::new_readonly(usdc, false),
-            AccountMeta::new_readonly(
-                solana_sdk::pubkey!("11111111111111111111111111111111"),
-                false,
-            ),
-            AccountMeta::new_readonly(pk(TOKEN), false),
-        ],
-        data: vec![1], // CreateIdempotent
-    };
-    let mut data = disc("create_basket");
-    data.extend_from_slice(&id.to_le_bytes());
-    data.extend_from_slice(&2u32.to_le_bytes());
-    for (i, (event, _, _)) in markets().iter().enumerate() {
-        data.extend_from_slice(event.as_ref());
-        data.push(i as u8); // side: YES then NO
-        data.extend_from_slice(&5_000u16.to_le_bytes());
-    }
-    data.extend_from_slice(&75u16.to_le_bytes());
-    let create = Instruction {
-        program_id: program,
-        accounts: vec![
-            AccountMeta::new(admin.pubkey(), true),
-            AccountMeta::new(basket, false),
-            AccountMeta::new(vault, false),
-            AccountMeta::new(mint, false),
-            AccountMeta::new(vault_usdc, false),
-            AccountMeta::new_readonly(fee_usdc, false),
-            AccountMeta::new_readonly(usdc, false),
-            AccountMeta::new_readonly(pk(TOKEN), false),
-            AccountMeta::new_readonly(pk(ATA), false),
-            AccountMeta::new_readonly(
-                solana_sdk::pubkey!("11111111111111111111111111111111"),
-                false,
-            ),
-        ],
-        data,
-    };
+    // create_basket: 50/50, leg 1 YES, leg 2 NO, 75 bps.
+    let legs: Vec<(Pubkey, u8)> = markets()
+        .iter()
+        .enumerate()
+        .map(|(i, (event, _, _))| (*event, i as u8))
+        .collect();
+    let [create_fee_ata, create] = create_basket_ixs(admin, id, &legs);
     report(
         "create_basket",
         send(&rpc, &[create_fee_ata, create], admin, &[]),
@@ -299,6 +270,184 @@ fn run(admin: &Keypair, user: &Keypair) {
         } else {
             Err(format!("t1={t1} t2={t2}"))
         },
+    );
+}
+
+/// Admin's fee ATA (idempotent) + `create_basket` with 50/50 legs, 75 bps.
+fn create_basket_ixs(admin: &Keypair, id: u64, legs: &[(Pubkey, u8)]) -> [Instruction; 2] {
+    let program = pk(VAULT_PROGRAM);
+    let usdc = pk(USDC);
+    let system = solana_sdk::pubkey!("11111111111111111111111111111111");
+    let basket = Pubkey::find_program_address(&[b"basket", &id.to_le_bytes()], &program).0;
+    let vault = Pubkey::find_program_address(&[b"vault", basket.as_ref()], &program).0;
+    let mint = Pubkey::find_program_address(&[b"mint", basket.as_ref()], &program).0;
+    let fee_usdc = ata(&admin.pubkey(), &usdc);
+    let create_fee_ata = Instruction {
+        program_id: pk(ATA),
+        accounts: vec![
+            AccountMeta::new(admin.pubkey(), true),
+            AccountMeta::new(fee_usdc, false),
+            AccountMeta::new_readonly(admin.pubkey(), false),
+            AccountMeta::new_readonly(usdc, false),
+            AccountMeta::new_readonly(system, false),
+            AccountMeta::new_readonly(pk(TOKEN), false),
+        ],
+        data: vec![1], // CreateIdempotent
+    };
+    let mut data = disc("create_basket");
+    data.extend_from_slice(&id.to_le_bytes());
+    data.extend_from_slice(&(legs.len() as u32).to_le_bytes());
+    for (event, side) in legs {
+        data.extend_from_slice(event.as_ref());
+        data.push(*side);
+        data.extend_from_slice(&(10_000 / legs.len() as u16).to_le_bytes());
+    }
+    data.extend_from_slice(&75u16.to_le_bytes());
+    let create = Instruction {
+        program_id: program,
+        accounts: vec![
+            AccountMeta::new(admin.pubkey(), true),
+            AccountMeta::new(basket, false),
+            AccountMeta::new(vault, false),
+            AccountMeta::new(mint, false),
+            AccountMeta::new(ata(&vault, &usdc), false),
+            AccountMeta::new_readonly(fee_usdc, false),
+            AccountMeta::new_readonly(usdc, false),
+            AccountMeta::new_readonly(pk(TOKEN), false),
+            AccountMeta::new_readonly(pk(ATA), false),
+            AccountMeta::new_readonly(system, false),
+        ],
+        data,
+    };
+    [create_fee_ata, create]
+}
+
+// --- claim check: claim_win_usdc via CPI on a RESOLVED market ---------------
+//
+// A resolved market cannot be bought into, so claim.sh clones one and we
+// inject a copy of a real winner's UserPosition re-pointed at our vault PDA
+// (user field + PDA bump rewritten). The basket id is fixed so the vault
+// address is known before the validator starts.
+
+const CLAIM_BASKET_ID: u64 = 4242;
+/// Panta UserPosition fields we rewrite (see docs/panta-notes.md).
+const POSITION_USER: usize = 41;
+const POSITION_BUMP: usize = 73;
+
+fn claim_env() -> (Pubkey, Pubkey, Pubkey, Pubkey, u8, Pubkey) {
+    // "event authority market_vault winner_position side other_resolved_event"
+    let v = std::env::var("E2E_CLAIM").expect("E2E_CLAIM not set (see claim.sh)");
+    let p: Vec<&str> = v.split_whitespace().collect();
+    assert_eq!(p.len(), 6, "E2E_CLAIM must have 6 fields");
+    (pk(p[0]), pk(p[1]), pk(p[2]), pk(p[3]), p[4].parse().unwrap(), pk(p[5]))
+}
+
+fn claim_vault() -> Pubkey {
+    let program = pk(VAULT_PROGRAM);
+    let basket =
+        Pubkey::find_program_address(&[b"basket", &CLAIM_BASKET_ID.to_le_bytes()], &program).0;
+    Pubkey::find_program_address(&[b"vault", basket.as_ref()], &program).0
+}
+
+/// Copy the winner's mainnet UserPosition, re-pointed at our vault PDA.
+fn claim_fixtures(out: &std::path::Path) {
+    let (event, _, mvault, winner_pos, _, _) = claim_env();
+    let main = RpcClient::new(
+        std::env::var("MAINNET_RPC").unwrap_or("https://api.mainnet-beta.solana.com".into()),
+    );
+    let src = main.get_account(&winner_pos).expect("fetch winner position");
+    let vault = claim_vault();
+    let (addr, bump) =
+        Pubkey::find_program_address(&[b"position", event.as_ref(), vault.as_ref()], &pk(PANTA));
+    let mut d = src.data.clone();
+    d[POSITION_USER..POSITION_USER + 32].copy_from_slice(vault.as_ref());
+    d[POSITION_BUMP] = bump;
+    let j = serde_json::json!({"pubkey": addr.to_string(), "account": {
+        "lamports": src.lamports, "data": [base64::engine::general_purpose::STANDARD.encode(&d), "base64"],
+        "owner": PANTA, "executable": false, "rentEpoch": 0, "space": d.len()}});
+    std::fs::write(out.join("vault_position.json"), j.to_string()).unwrap();
+
+    // Real winners already drained the mainnet market vault: top it up
+    // (SPL token account amount at offset 64) so the payout can be paid.
+    let mv = main.get_account(&mvault).expect("fetch market vault");
+    let mut md = mv.data.clone();
+    md[64..72].copy_from_slice(&100_000_000u64.to_le_bytes()); // 100 USDC
+    let j = serde_json::json!({"pubkey": mvault.to_string(), "account": {
+        "lamports": mv.lamports, "data": [base64::engine::general_purpose::STANDARD.encode(&md), "base64"],
+        "owner": TOKEN, "executable": false, "rentEpoch": 0, "space": md.len()}});
+    std::fs::write(out.join("market_vault.json"), j.to_string()).unwrap();
+    println!("{addr}");
+}
+
+fn claim_run(admin: &Keypair) {
+    let rpc = RpcClient::new_with_commitment(
+        "http://127.0.0.1:8899".to_string(),
+        CommitmentConfig::confirmed(),
+    );
+    let (event, auth, mvault, _, side, other) = claim_env();
+    let program = pk(VAULT_PROGRAM);
+    let usdc = pk(USDC);
+    let basket =
+        Pubkey::find_program_address(&[b"basket", &CLAIM_BASKET_ID.to_le_bytes()], &program).0;
+    let vault = claim_vault();
+    let vault_usdc = ata(&vault, &usdc);
+    let position =
+        Pubkey::find_program_address(&[b"position", event.as_ref(), vault.as_ref()], &pk(PANTA)).0;
+    let win_claim =
+        Pubkey::find_program_address(&[b"win_claim", event.as_ref(), vault.as_ref()], &pk(PANTA)).0;
+
+    report(
+        "create_basket (leg 0 = resolved market, winning side)",
+        send(
+            &rpc,
+            &create_basket_ixs(admin, CLAIM_BASKET_ID, &[(event, side), (other, 0)]),
+            admin,
+            &[],
+        ),
+    );
+    let claim_ix = || {
+        let mut data = disc("claim_leg");
+        data.push(0);
+        Instruction {
+            program_id: program,
+            accounts: vec![
+                AccountMeta::new_readonly(basket, false),
+                AccountMeta::new(vault, false),
+                AccountMeta::new(vault_usdc, false),
+                AccountMeta::new_readonly(usdc, false),
+                AccountMeta::new_readonly(pk(CONFIG), false),
+                AccountMeta::new_readonly(pk(PANTA), false),
+                AccountMeta::new_readonly(pk(TOKEN), false),
+                AccountMeta::new_readonly(pk(ATA), false),
+                AccountMeta::new_readonly(
+                    solana_sdk::pubkey!("11111111111111111111111111111111"),
+                    false,
+                ),
+                AccountMeta::new_readonly(event, false),
+                AccountMeta::new_readonly(auth, false),
+                AccountMeta::new(mvault, false),
+                AccountMeta::new_readonly(position, false),
+                AccountMeta::new(win_claim, false),
+            ],
+            data,
+        }
+    };
+    let cu = || ComputeBudgetInstruction::set_compute_unit_limit(400_000);
+    let before = balance(&rpc, &vault_usdc);
+    report(
+        "claim_leg -> Panta claim_win_usdc via CPI (PDA signer)",
+        send(&rpc, &[cu(), claim_ix()], admin, &[]),
+    );
+    let after = balance(&rpc, &vault_usdc);
+    println!("  vault USDC {before} -> {after} (+{:.6} USDC)", (after - before) as f64 / 1e6);
+    report(
+        "winnings landed in vault",
+        if after > before { Ok(()) } else { Err("no USDC received".into()) },
+    );
+    let again = send(&rpc, &[cu(), claim_ix()], admin, &[]);
+    report(
+        "double claim rejected (expected error)",
+        if again.is_err() { Ok(()) } else { Err("second claim succeeded".into()) },
     );
 }
 

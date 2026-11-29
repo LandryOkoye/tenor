@@ -12,6 +12,35 @@ const quotes = new Map<string, T.BasketQuote>();
 const orderQuotes = new Map<string, T.OrderQuote>();
 const orders = new Map<string, { view: T.OrderView; submittedAt: number }>();
 const vaultTxs = new Map<string, { view: T.VaultTxView; at: number }>();
+const earlyTxs = new Map<string, { view: T.EarlyTxView; at: number; apply: () => void; applied?: boolean }>();
+// Early payout demo state per market: the Lakers market is "mathematically
+// eliminated" (decided NO, graduated) and the demo wallet holds NO through Tenor.
+type EarlyMock = { decision: T.Side | null; graduated: boolean; yes: number; no: number; advanced: number; fee: number };
+const earlyState = new Map<string, EarlyMock>([["mkt-lakers", { decision: "no", graduated: true, yes: 0, no: 180_000_000, advanced: 0, fee: 0 }]]);
+const EARLY_RATE = { yes: 0.74, no: 1.31 };
+const earlyOf = (id: string) => {
+  if (!earlyState.has(id)) earlyState.set(id, { decision: null, graduated: false, yes: 0, no: 0, advanced: 0, fee: 0 });
+  return earlyState.get(id)!;
+};
+function earlyView(id: string): T.EarlyMarketView {
+  const s = earlyOf(id);
+  const shares = s.decision === "yes" ? s.yes : s.decision === "no" ? s.no : 0;
+  const expected = s.decision ? Math.round(shares * EARLY_RATE[s.decision]) : null;
+  const adv = expected != null ? Math.round(expected * 0.9) : null;
+  const canAdvance = !!s.decision && s.graduated && s.advanced === 0 && shares > 0;
+  const has = s.yes > 0 || s.no > 0;
+  return {
+    market_id: id, enabled: true, graduated: s.graduated, resolved: false, decision: s.decision, finalized: false, win_side: null,
+    payout_per_share_yes: s.graduated ? EARLY_RATE.yes.toFixed(4) : null, payout_per_share_no: s.graduated ? EARLY_RATE.no.toFixed(4) : null,
+    haircut_bps: 1000, fee_bps: 100, pool_available_usdc: "500000000", hold_yes_shares: String(s.yes), hold_no_shares: String(s.no),
+    ticket: has ? { yes_shares: String(s.yes), no_shares: String(s.no), advanced_usdc: String(s.advanced), advance_fee_usdc: String(s.fee), expected_payout_usdc: expected != null ? String(expected) : null, advance_available_usdc: canAdvance ? String(adv) : null, can_advance: canAdvance, can_settle: false } : null,
+  };
+}
+function earlyBuild(id: string, kind: string, lines: string[], total: number, apply: () => void, amount: string | null = null): T.EarlyBuildResponse {
+  const txId = crypto.randomUUID();
+  earlyTxs.set(txId, { at: 0, apply, view: { tx_id: txId, market_id: id, kind, status: "built", amount_usdc: amount, tx_signature: null, error_code: null, created_at: inSecs(0) } });
+  return { tx_id: txId, transactions: ["bW9jaw=="], summary: { ...summary(lines, total, 0, 0, false), notices: ["Early payout is an advance from Tenor's pool, repaid from your Panta winnings at resolution."] } };
+}
 
 function summary(lines: string[], total: number, fee: number, panta: number, buy = true): T.TxSummary {
   return {
@@ -204,6 +233,37 @@ export async function mockRequest<R>(method: string, fullPath: string, body?: un
     const id = crypto.randomUUID();
     vaultTxs.set(id, { at: 0, view: { tx_id: id, kind: seg[4], status: "built", amount_usdc: null, tokens: null, tx_signature: null, error_code: null, created_at: inSecs(0) } });
     return r({ tx_id: id, transactions: ["bW9jaw=="], summary: summary([`Admin: ${seg[4]} basket vault (you pay any rent)`], 0, 0, 0, false), expected_tokens: null, min_tokens_out: null });
+  }
+
+  // early payout (ADR 0004)
+  if (path === "/v1/early/markets") return r([...earlyState.entries()].map(([id, s]) => ({ market_id: id, title: F.markets.find((m) => m.id === id)?.title ?? null, decision: s.decision })));
+  if (seg[1] === "early" && seg[2] === "markets" && seg[3] && !seg[4]) return r(earlyView(seg[3]));
+  if (seg[1] === "early" && seg[2] === "markets" && seg[4] === "hold") {
+    const id = seg[3], amt = Number(b.amount_usdc), side = b.side as T.Side;
+    const price = Number(F.markets.find((m) => m.id === id)?.[side === "yes" ? "yes_price" : "no_price"] ?? 0.5);
+    const shares = Math.round((amt / 1.02) / price);
+    return r(earlyBuild(id, "hold_buy", [`Buy ${(amt / 1e6).toFixed(2)} USDC of ${side.toUpperCase()} through Tenor (about ${(shares / 1e6).toFixed(2)} shares), eligible for early payout.`], amt, () => { const s = earlyOf(id); s[side] += shares; }, String(amt)));
+  }
+  if (seg[1] === "early" && seg[2] === "markets" && seg[4] === "advance") {
+    const id = seg[3], v = earlyView(id);
+    if (!v.ticket?.can_advance) throw new ApiError("NOT_DECIDED", "No advance available on this market", 400);
+    const adv = Number(v.ticket.advance_available_usdc), fee = Math.round(adv * 0.01);
+    return r(earlyBuild(id, "advance", [`You receive ${(adv / 1e6).toFixed(2)} USDC now: 90% of the ${(Number(v.ticket.expected_payout_usdc) / 1e6).toFixed(2)} USDC your shares are expected to pay.`, `At resolution the pool is repaid ${((adv + fee) / 1e6).toFixed(2)} USDC (advance + fee) from your winnings; you get the rest.`], 0, () => { const s = earlyOf(id); s.advanced = adv; s.fee = fee; }, String(adv)));
+  }
+  if (seg[1] === "early" && seg[2] === "markets" && seg[4] === "settle") throw new ApiError("NOT_RESOLVED", "The market has not resolved yet", 400);
+  if (seg[1] === "early" && seg[2] === "txs" && seg[3]) {
+    const t = earlyTxs.get(seg[3]);
+    if (!t) throw notFound();
+    if (seg[4] === "submit") t.at = Date.now();
+    const confirmed = t.at > 0 && Date.now() - t.at >= 2500;
+    if (confirmed && !t.applied) { t.apply(); t.applied = true; }
+    t.view = { ...t.view, status: confirmed ? "confirmed" : "submitted", tx_signature: "5mockSig" };
+    return r(t.view);
+  }
+  if (path === "/v1/admin/early/pool") return r(earlyBuild("pool", "init_pool", ["Create the early-payout pool (haircut 1000 bps, fee 100 bps)."], 0, () => {}));
+  if (seg[1] === "admin" && seg[2] === "early" && seg[4] === "attest") {
+    const id = seg[3], outcome = (b.outcome ?? null) as T.Side | null;
+    return r(earlyBuild(id, "attest", [outcome ? `Mark this market effectively decided: ${outcome.toUpperCase()} wins.` : "Clear the decided mark."], 0, () => { const s = earlyOf(id); s.decision = outcome; s.graduated = true; }));
   }
 
   // admin

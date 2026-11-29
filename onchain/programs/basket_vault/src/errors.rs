@@ -32,4 +32,16 @@ pub enum VaultError {
     GracePeriod,
     #[msg("arithmetic overflow")]
     Overflow,
+    #[msg("market already decided or finalized")]
+    Decided,
+    #[msg("market is not marked decided")]
+    NotDecided,
+    #[msg("advance already taken for this ticket")]
+    AlreadyAdvanced,
+    #[msg("pool has not enough USDC for this advance")]
+    PoolEmpty,
+    #[msg("claimed amount matches neither side's expected payout")]
+    Ambiguous,
+    #[msg("market has not graduated yet (Panta payout pool not fixed)")]
+    NotGraduated,
 }
