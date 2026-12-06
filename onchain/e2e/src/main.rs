@@ -2,6 +2,9 @@
 //!   vault_e2e fixtures <dir>   write account fixtures (funded user USDC ATA)
 //!   vault_e2e run              create basket, deposit twice, check NAV minting
 //!   vault_e2e claim-fixtures <dir> / claim   claim_win_usdc via CPI (claim.sh)
+//!   vault_e2e early-fixtures <dir> / early   early payout flow (early.sh)
+mod early;
+
 use std::str::FromStr;
 
 use base64::Engine;
@@ -81,7 +84,9 @@ fn main() {
         Some("run") => run(&admin, &user),
         Some("claim-fixtures") => claim_fixtures(std::path::Path::new(&args[2])),
         Some("claim") => claim_run(&admin),
-        _ => eprintln!("usage: vault_e2e fixtures <dir> | run | claim-fixtures <dir> | claim"),
+        Some("early-fixtures") => early::fixtures(std::path::Path::new(&args[2]), &admin, &user),
+        Some("early") => early::run(&admin, &user),
+        _ => eprintln!("usage: vault_e2e fixtures <dir> | run | claim-fixtures <dir> | claim | early-fixtures <dir> | early"),
     }
 }
 

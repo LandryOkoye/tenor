@@ -21,9 +21,11 @@ use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token::{self, Burn, Mint, MintTo, Token, TokenAccount, Transfer};
 
+pub mod early;
 pub mod errors;
 pub mod panta;
 
+use early::*;
 use errors::VaultError;
 
 declare_id!("AGrL8gCofvFTvsLDXmwThAWd1Wdz9ULPYwHWCzVDnF7u");
@@ -324,6 +326,44 @@ pub mod basket_vault {
             payout,
         });
         Ok(())
+    }
+
+    // --- early payout (ADR 0003; see early.rs) ---
+
+    pub fn init_pool(ctx: Context<InitPool>, attestor: Pubkey, haircut_bps: u16, fee_bps: u16) -> Result<()> {
+        early::init_pool(ctx, attestor, haircut_bps, fee_bps)
+    }
+
+    pub fn set_pool_config(ctx: Context<PoolAdmin>, attestor: Pubkey, haircut_bps: u16, fee_bps: u16) -> Result<()> {
+        early::set_pool_config(ctx, attestor, haircut_bps, fee_bps)
+    }
+
+    pub fn withdraw_pool(ctx: Context<WithdrawPool>, amount: u64) -> Result<()> {
+        early::withdraw_pool(ctx, amount)
+    }
+
+    pub fn hold_buy(ctx: Context<HoldBuy>, side: u8, amount: u64, min_shares: u64) -> Result<()> {
+        early::hold_buy(ctx, side, amount, min_shares)
+    }
+
+    pub fn attest(ctx: Context<Attest>, outcome: u8) -> Result<()> {
+        early::attest(ctx, outcome)
+    }
+
+    pub fn take_advance(ctx: Context<TakeAdvance>) -> Result<()> {
+        early::take_advance(ctx)
+    }
+
+    pub fn claim_hold(ctx: Context<ClaimHold>) -> Result<()> {
+        early::claim_hold(ctx)
+    }
+
+    pub fn finalize_unclaimed(ctx: Context<FinalizeUnclaimed>) -> Result<()> {
+        early::finalize_unclaimed(ctx)
+    }
+
+    pub fn settle_ticket(ctx: Context<SettleTicket>) -> Result<()> {
+        early::settle_ticket(ctx)
     }
 }
 
@@ -696,5 +736,21 @@ mod tests {
         assert!(validate_legs(&[leg(1, 0, 4_000), leg(2, 1, 5_000)]).is_err()); // sum
         assert!(validate_legs(&[leg(1, 0, 5_000), leg(1, 1, 5_000)]).is_err()); // dup
         assert!(validate_legs(&[leg(1, 2, 5_000), leg(2, 0, 5_000)]).is_err()); // side
+    }
+
+    #[test]
+    fn early_payout_math() {
+        // Ac817 (NO won): pool 9_920_000, NO total 14_786_176; 5_982_049 shares paid 4_013_338.
+        assert_eq!(expected_payout(5_982_049, 14_786_176, 9_920_000).unwrap(), 4_013_338);
+        assert!(expected_payout(1, 0, 1).is_err());
+        // 10% haircut, 1% fee on the advance.
+        assert_eq!(advance_amounts(4_000_000, 1_000, 100), (3_600_000, 36_000));
+        // Winner inference: claimed matches NO's expectation.
+        assert_eq!(infer_winner(4_013_338, (2_000_000, 4_013_338)).unwrap(), 1);
+        assert_eq!(infer_winner(2_000_100, (2_000_000, 4_013_338)).unwrap(), 0);
+        assert!(infer_winner(3_000_000, (2_000_000, 4_013_338)).is_err());
+        // Pool is repaid first, user gets the rest; a short payout is the pool's loss.
+        assert_eq!(settlement_split(4_013_338, 3_636_000), (3_636_000, 377_338));
+        assert_eq!(settlement_split(1_000_000, 3_636_000), (1_000_000, 0));
     }
 }

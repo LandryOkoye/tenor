@@ -29,6 +29,10 @@ const USER_POSITION_DISC: [u8; 8] = [0xfb, 0xf8, 0xd1, 0xf5, 0x53, 0xea, 0x11, 0
 const EVENT_RESOLVED_AT: usize = 72;
 /// `Event.yes_price` (u64, 1e9 = 1 USDC). NO price = 1e9 - YES price.
 const EVENT_YES_PRICE: usize = 152;
+/// `Event` parimutuel fields (u64): YES / NO total shares, payout pool (USDC).
+const EVENT_YES_TOTAL: usize = 88;
+const EVENT_NO_TOTAL: usize = 104;
+const EVENT_PAYOUT_POOL: usize = 272;
 /// `UserPosition` fields.
 const POSITION_USER: usize = 41;
 const POSITION_YES_SHARES: usize = 74;
@@ -78,6 +82,16 @@ pub fn resolved_at(event: &AccountInfo) -> Result<Option<i64>> {
     require!(data.get(..8) == Some(&EVENT_DISC[..]), VaultError::PantaLayout);
     let ts = read_u64(&data, EVENT_RESOLVED_AT)? as i64;
     Ok((ts > 0).then_some(ts))
+}
+
+/// (payout pool, `side`'s total shares) of a Panta `Event`: a winning share
+/// pays pool / total (parimutuel; verified on 14 resolved markets).
+pub fn payout_terms(event: &AccountInfo, side: u8) -> Result<(u64, u64)> {
+    require_keys_eq!(*event.owner, PROGRAM_ID, VaultError::PantaLayout);
+    let data = event.try_borrow_data()?;
+    require!(data.get(..8) == Some(&EVENT_DISC[..]), VaultError::PantaLayout);
+    let total = read_u64(&data, if side == 0 { EVENT_YES_TOTAL } else { EVENT_NO_TOTAL })?;
+    Ok((read_u64(&data, EVENT_PAYOUT_POOL)?, total))
 }
 
 /// Shares of `side` held in a `UserPosition` (0 if it does not exist yet).
