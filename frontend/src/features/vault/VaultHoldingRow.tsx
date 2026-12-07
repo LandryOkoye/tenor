@@ -22,13 +22,14 @@ export function VaultHoldingRow({ h }: { h: PortfolioVaultHolding }) {
 
   const pnl = h.value_usdc != null ? fromBaseUnits(h.value_usdc) - fromBaseUnits(h.cost_basis_usdc) : null;
   const s = VAULT_STATUS[h.status] ?? { label: h.status, tone: "neutral" as const };
+  const isPool = h.template_slug.startsWith("pool-");
 
   return (
     <Card as="article" className="p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="label-mono flex items-center gap-1.5 text-muted"><Coins size={14} aria-hidden="true" /> Basket token</p>
-          <Link to={`/baskets/${h.template_slug}`} className="group mt-1 inline-flex items-center gap-1 text-lg font-semibold tracking-tight hover:underline underline-offset-4">
+          <p className="label-mono flex items-center gap-1.5 text-muted"><Coins size={14} aria-hidden="true" /> {isPool ? "Pool shares" : "Basket token"}</p>
+          <Link to={`${isPool ? "/pools" : "/baskets"}/${h.template_slug}`} className="group mt-1 inline-flex items-center gap-1 text-lg font-semibold tracking-tight hover:underline underline-offset-4">
             {h.template_title} <ArrowUpRight size={16} className="opacity-50 group-hover:opacity-100" aria-hidden="true" />
           </Link>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted num">
@@ -64,7 +65,7 @@ export function VaultHoldingRow({ h }: { h: PortfolioVaultHolding }) {
         expiresAt={null}
         txCount={flow.built?.transactions.length ?? 1}
         signing={flow.phase === "signing"}
-        title="Redeem basket tokens"
+        title={isPool ? "Redeem pool shares" : "Redeem basket tokens"}
         error={flow.error}
       />
     </Card>
