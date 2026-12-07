@@ -1,5 +1,6 @@
 import { request } from "./client";
 import type * as T from "./types";
+import type { CreatePoolRequest, PoolCreateResponse, PoolDetail } from "./pools";
 
 const qs = (params: Record<string, string | number | null | undefined>) => {
   const s = new URLSearchParams();
@@ -54,6 +55,11 @@ export const api = {
   vaultRedeem: (templateId: string, body: T.VaultRedeemRequest) => request<T.VaultBuildResponse>("POST", `/v1/vault/baskets/${enc(templateId)}/redeem`, body),
   vaultSubmit: (txId: string, body: T.SubmitRequest) => request<T.VaultTxView>("POST", `/v1/vault/txs/${enc(txId)}/submit`, body),
   vaultTx: (txId: string) => request<T.VaultTxView>("GET", `/v1/vault/txs/${enc(txId)}`),
+
+  // shared single-market pools
+  createPool: (body: CreatePoolRequest) => request<PoolCreateResponse>("POST", "/v1/pools", body),
+  pool: (slug: string) => request<PoolDetail>("GET", `/v1/pools/${enc(slug)}`),
+  closePool: (slug: string) => request<T.VaultBuildResponse>("POST", `/v1/pools/${enc(slug)}/close`),
 
   // admin
   adminMarkets: (q: string) => request<T.AdminPantaMarket[]>("GET", `/v1/admin/panta-markets${qs({ q })}`),
