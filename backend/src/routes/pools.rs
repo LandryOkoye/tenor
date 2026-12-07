@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use crate::{
     auth::AuthUser,
-    domain::{CreatePoolRequest, PoolCreateResponse, PoolDetail, PoolSummary, TxSummary},
+    domain::{CreatePoolRequest, PoolCreateResponse, PoolDetail, TxSummary},
     error::AppError,
     queries,
     routes::{markets, vault as vault_routes},
@@ -100,7 +100,7 @@ pub async fn create(
         &a.basket.to_string(),
         &a.vault.to_string(),
         &a.mint.to_string(),
-        &panta_fee,
+        &panta_fee.to_string(),
         &serde_json::to_value(std::slice::from_ref(&leg)).unwrap(),
     )
     .await?;

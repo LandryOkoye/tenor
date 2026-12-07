@@ -696,7 +696,8 @@ mod tests {
             weight_bps: w,
         };
         assert!(validate_legs(&[leg(1, 0, 5_000), leg(2, 1, 5_000)]).is_ok());
-        assert!(validate_legs(&[leg(1, 0, 10_000)]).is_err()); // one leg
+        assert!(validate_legs(&[leg(1, 0, 10_000)]).is_ok()); // one-leg pool
+        assert!(validate_legs(&[]).is_err()); // empty vault
         assert!(validate_legs(&[leg(1, 0, 4_000), leg(2, 1, 5_000)]).is_err()); // sum
         assert!(validate_legs(&[leg(1, 0, 5_000), leg(1, 1, 5_000)]).is_err()); // dup
         assert!(validate_legs(&[leg(1, 2, 5_000), leg(2, 0, 5_000)]).is_err()); // side
