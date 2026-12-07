@@ -1,5 +1,6 @@
-//! Tokenized baskets (Phase 3): one vault per basket holds the Panta
-//! positions of every leg and mints an SPL "basket token" to depositors.
+//! Tokenized baskets and pooled positions: one vault holds Panta positions
+//! and mints a pro-rata SPL share token to depositors. A one-leg vault is a
+//! pooled position in one market; multi-leg vaults remain curated baskets.
 //!
 //! Pricing is NAV-based (ADR 0002): on each deposit the vault buys every
 //! leg, then values ALL holdings — old and new — at the post-trade Panta
@@ -370,7 +371,10 @@ pub fn redemption_payout(tokens: u64, supply: u64, vault_cash: u64) -> Result<u6
 }
 
 pub fn validate_legs(legs: &[Leg]) -> Result<()> {
-    require!((2..=MAX_LEGS).contains(&legs.len()), VaultError::LegCount);
+    // One leg represents a pooled position in a single market. Existing
+    // curated baskets still use multiple legs; both share the same vault,
+    // NAV accounting, claim, and redemption guarantees.
+    require!((1..=MAX_LEGS).contains(&legs.len()), VaultError::LegCount);
     let mut total: u32 = 0;
     for (i, leg) in legs.iter().enumerate() {
         require!(leg.side <= 1, VaultError::Side);
