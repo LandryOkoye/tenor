@@ -561,6 +561,19 @@ impl SolanaCtx {
         tx: &VersionedTransaction,
         token_account: &Pubkey,
     ) -> Result<u64, TxError> {
+        let data = self.simulate_account(tx, token_account).await?;
+        // SPL token account: amount is the u64 at offset 64.
+        data.get(64..72)
+            .map(|b| u64::from_le_bytes(b.try_into().unwrap()))
+            .ok_or_else(|| TxError::Simulation("not a token account".into()))
+    }
+
+    /// Simulate and return one account's post-transaction data.
+    pub async fn simulate_account(
+        &self,
+        tx: &VersionedTransaction,
+        account: &Pubkey,
+    ) -> Result<Vec<u8>, TxError> {
         use solana_client::rpc_config::{
             RpcSimulateTransactionAccountsConfig, RpcSimulateTransactionConfig,
         };
@@ -573,7 +586,7 @@ impl SolanaCtx {
                     replace_recent_blockhash: true,
                     accounts: Some(RpcSimulateTransactionAccountsConfig {
                         encoding: None, // base64
-                        addresses: vec![token_account.to_string()],
+                        addresses: vec![account.to_string()],
                     }),
                     ..Default::default()
                 },
@@ -587,15 +600,11 @@ impl SolanaCtx {
                 result.logs.unwrap_or_default()
             )));
         }
-        let data = result
+        result
             .accounts
             .and_then(|a| a.into_iter().next().flatten())
             .and_then(|acc| acc.data.decode())
-            .ok_or_else(|| TxError::Simulation("simulated account missing".into()))?;
-        // SPL token account: amount is the u64 at offset 64.
-        data.get(64..72)
-            .map(|b| u64::from_le_bytes(b.try_into().unwrap()))
-            .ok_or_else(|| TxError::Simulation("not a token account".into()))
+            .ok_or_else(|| TxError::Simulation("simulated account missing".into()))
     }
 
     /// Raw JSON-RPC call on our endpoint (for methods we decode by hand).

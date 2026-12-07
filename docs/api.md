@@ -123,3 +123,21 @@ Show `expected_tokens` before signing; the transaction itself reverts if fewer t
 Admin (same `build → sign → submit` via `/v1/vault/txs/{tx_id}/submit`):
 `POST /v1/admin/baskets/{id}/tokenize` (published template, ≤ 3 legs; admin pays vault rent) ·
 `POST /v1/admin/baskets/{id}/vault-close` · `POST /v1/admin/baskets/{id}/vault-settle`.
+
+## Early payout — advances on decided markets (ADR 0003)
+
+Positions bought through Tenor's per-market **hold** can take an advance once the market is
+marked effectively decided, long before Panta resolves it. Same build → sign → submit flow as
+vault txs; `EARLY_DISABLED` (no `VAULT_PROGRAM_ID` or mock RPC) means the feature is off.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/v1/early/markets` | Markets with a hold: `EarlyMarketRow[]` (`decision`). |
+| GET | `/v1/early/markets/{id}?wallet=` | `EarlyMarketView`: decision, parimutuel `payout_per_share_yes/no`, haircut/fee, pool cash, the wallet's `ticket` (`can_advance`, `advance_available_usdc`, `can_settle`). |
+| POST 🔒 | `/v1/early/markets/{id}/hold` | `EarlyHoldRequest {side, amount_usdc, slippage_bps?}`, primary phase only. Simulates to set `min_shares`. |
+| POST 🔒 | `/v1/early/markets/{id}/advance` | Pays `expected × (1 − haircut)`; market must be decided and graduated. |
+| POST 🔒 | `/v1/early/markets/{id}/settle` | After resolution: claims the hold via CPI (if needed) and settles the ticket: pool repaid first, rest to the user. |
+| POST 🔒 | `/v1/early/txs/{tx_id}/submit` | `{signed_txs: [b64]}` → `EarlyTxView`. |
+| GET 🔒 | `/v1/early/txs/{tx_id}` | Poll while `submitted`. |
+| POST 🔒 admin | `/v1/admin/early/pool` | `{haircut_bps, fee_bps}`; admin wallet becomes the attestor. Fund by USDC transfer to the pool ATA. |
+| POST 🔒 admin | `/v1/admin/early/markets/{id}/attest` | `{outcome: "yes" \| "no" \| null}` (`null` clears; a decision cannot flip). |

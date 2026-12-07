@@ -5,6 +5,7 @@
 //! domain or lightweight row structs — no ORM magic.
 
 pub mod baskets;
+pub mod early;
 pub mod markets;
 pub mod orders;
 pub mod portfolio;
