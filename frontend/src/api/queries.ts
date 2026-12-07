@@ -70,3 +70,20 @@ export const useResolutionMarkets = (status: ResolutionStatus) =>
   useQuery({ queryKey: qk.resolution(status), queryFn: () => api.resolutionMarkets(status), staleTime: 60_000 });
 export const useResolutionMarket = (id: string) => useQuery({ queryKey: qk.resolutionMarket(id), queryFn: () => api.resolutionMarket(id) });
 export const useCreator = (c: string) => useQuery({ queryKey: qk.creator(c), queryFn: () => api.creator(c) });
+
+/** Early payout state of a market (ADR 0003). EARLY_DISABLED / 404 → null (feature off). */
+export function useEarlyMarket(id: string, wallet: string | null) {
+  return useQuery({
+    queryKey: ["early", id, wallet],
+    queryFn: async () => {
+      try {
+        return await api.earlyMarket(id, wallet);
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 404 || e.code === "EARLY_DISABLED" || e.code === "NOT_FOUND")) return null;
+        throw e;
+      }
+    },
+    retry: false,
+    refetchInterval: 30_000,
+  });
+}
