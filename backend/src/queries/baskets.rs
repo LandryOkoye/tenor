@@ -45,15 +45,19 @@ pub async fn create_template(
 
 /// Create a published one-market pool template. Pool templates reuse the
 /// basket vault's on-chain accounting, but are not shown among curated baskets.
+pub struct NewPoolTemplate<'a> {
+    pub slug: &'a str,
+    pub title: &'a str,
+    pub description: &'a str,
+    pub category: Option<&'a str>,
+    pub created_by: &'a str,
+    pub market_id: &'a str,
+    pub side: Side,
+}
+
 pub async fn create_pool_template(
     client: &mut deadpool_postgres::Client,
-    slug: &str,
-    title: &str,
-    description: &str,
-    category: Option<&str>,
-    created_by: &str,
-    market_id: &str,
-    side: Side,
+    template: NewPoolTemplate<'_>,
 ) -> Result<Uuid, tokio_postgres::Error> {
     let tx = client.transaction().await?;
     let row = tx
@@ -63,14 +67,20 @@ pub async fn create_pool_template(
                                            published_at, is_pool)
              VALUES ($1, $2, $3, $4, 'published', 1000000, 1000000000, $5, now(), TRUE)
              RETURNING id",
-            &[&slug, &title, &description, &category, &created_by],
+            &[
+                &template.slug,
+                &template.title,
+                &template.description,
+                &template.category,
+                &template.created_by,
+            ],
         )
         .await?;
     let id: Uuid = row.get(0);
     tx.execute(
         "INSERT INTO basket_legs (template_id, market_id, side, weight_bps, position)
          VALUES ($1, $2, $3, 10000, 0)",
-        &[&id, &market_id, &side.as_str()],
+        &[&id, &template.market_id, &template.side.as_str()],
     )
     .await?;
     tx.commit().await?;

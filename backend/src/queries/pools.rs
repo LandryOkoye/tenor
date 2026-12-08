@@ -64,13 +64,15 @@ pub async fn create(
 ) -> Result<Uuid, tokio_postgres::Error> {
     crate::queries::baskets::create_pool_template(
         client,
-        slug,
-        title,
-        "A shared position in one prediction market.",
-        None,
-        creator_wallet,
-        market_id,
-        side,
+        crate::queries::baskets::NewPoolTemplate {
+            slug,
+            title,
+            description: "A shared position in one prediction market.",
+            category: None,
+            created_by: creator_wallet,
+            market_id,
+            side,
+        },
     )
     .await
 }
