@@ -21,9 +21,7 @@ services:
       - key: SEED_ON_START
         value: "true"
       - key: DATABASE_URL
-        fromDatabase:
-          name: tenor-db
-          property: connectionString
+        sync: false             # Supabase session pooler URL (IPv4), ?sslmode=require
       - key: JWT_SECRET
         generateValue: true
       - key: FEE_WALLET_PUBKEY
@@ -35,8 +33,3 @@ services:
       - key: RUST_LOG
         value: info
 
-databases:
-  - name: tenor-db
-    plan: free                  # expires after 30 days on Render's free tier
-    databaseName: tenor
-    user: tenor
